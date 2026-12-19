@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferme Badr</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2e7d32">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --vert:#2e7d32; --fond:#f4f6f1; --texte:#1b1b1b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--fond); color:var(--texte); padding-bottom:70px; }
+  header { background:var(--vert); color:#fff; padding:14px; font-size:20px; font-weight:bold; }
+  .page { display:none; padding:12px; }
+  .page.active { display:block; }
+  .carte { background:#fff; border-radius:10px; padding:12px; margin-bottom:10px; box-shadow:0 1px 3px #0002; }
+  label { display:block; margin-top:8px; font-size:14px; }
+  input, select { width:100%; padding:10px; font-size:16px; border:1px solid #bbb; border-radius:8px; }
+  button { padding:12px; font-size:16px; border:0; border-radius:8px; background:var(--vert); color:#fff; width:100%; margin-top:12px; }
+  button.sup { background:#c62828; width:auto; padding:6px 10px; margin:0; font-size:13px; }
+  button.ok { background:var(--vert); width:auto; padding:6px 10px; margin:0 6px 0 0; font-size:13px; }
+  nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:#fff; border-top:1px solid #ccc; }
+  nav button { flex:1; background:none; color:#555; border-radius:0; margin:0; padding:14px 0; font-size:11px; white-space:nowrap; overflow:hidden; }
+  nav button.actif { color:var(--vert); font-weight:bold; border-top:3px solid var(--vert); }
+  .ligne { display:flex; justify-content:space-between; align-items:center; }
+  .petit { font-size:13px; color:#666; }
+  .prevue { color:var(--vert); font-weight:bold; font-size:14px; }
+  .retard { color:#c62828; font-weight:bold; font-size:14px; }
+  .bientot { color:#e65100; font-weight:bold; font-size:14px; }
+  .pesee { padding:6px 0; border-top:1px solid #eee; font-size:14px; }
+  h3 { margin:14px 2px 8px; font-size:16px; }
+  .grille { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:10px; }
+  .grille3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
+  .stat { background:#fff; border-radius:10px; padding:12px 6px; text-align:center; box-shadow:0 1px 3px #0002; }
+  .nb { font-size:28px; font-weight:bold; color:var(--vert); }
+  .nb.pt { font-size:16px; }
+  .rien { color:#888; font-size:14px; padding:4px 0; }
+</style>
+</head>
+<body>
+<header id="titre">Ferme Badr</header>
+
+<!-- PAGE TABLEAU DE BORD -->
+<section id="p-bord" class="page active">
+  <div id="contenu-bord"></div>
+</section>
+
+<!-- PAGE ANIMAUX -->
+<section id="p-animaux" class="page">
+  <div class="carte">
+    <b>Ajouter un animal</b>
+    <label>N° de boucle</label>
+    <input id="boucle" placeholder="Ex : 0012">
+    <label>Catégorie</label>
+    <select id="categorie">
+      <option>Brebis</option><option>Bélier</option>
+      <option>Agnelle</option><option>Agneau</option>
+    </select>
+    <label>Race</label>
+    <select id="race">
+      <option>Sardi</option><option>Timahdit</option><option>Boujaad</option>
+      <option>Béni Guil</option><option>D'man</option><option>Croisé</option><option>Autre</option>
+    </select>
+    <label>Date de naissance</label>
+    <input id="naissance" type="date">
+    <label>Mère (n° de boucle, facultatif)</label>
+    <input id="mere">
+    <button onclick="ajouterAnimal()">Enregistrer</button>
+  </div>
+  <div id="effectif" class="petit" style="margin:6px 2px"></div>
+  <div id="liste"></div>
+</section>
+
+<!-- PAGE REPRODUCTION -->
+<section id="p-repro" class="page">
+  <div class="carte">
+    <b>Enregistrer une lutte</b>
+    <label>Brebis</label>
+    <select id="l-brebis"></select>
+    <label>Bélier</label>
+    <select id="l-belier"></select>
+    <label>Date de lutte</label>
+    <input id="l-date" type="date">
+    <button onclick="ajouterLutte()">Enregistrer la lutte</button>
+  </div>
+  <div id="liste-luttes"></div>
+</section>
+
+<!-- PAGE CROISSANCE -->
+<section id="p-croiss" class="page">
+  <div class="carte">
+    <b>Enregistrer une pesée</b>
+    <label>Animal</label>
+    <select id="c-animal"></select>
+    <label>Date de pesée</label>
+    <input id="c-date" type="date">
+    <label>Poids (kg)</label>
+    <input id="c-poids" type="number" step="0.1" min="0" inputmode="decimal" placeholder="Ex : 18.5">
+    <button onclick="ajouterPesee()">Enregistrer la pesée</button>
+  </div>
+  <div id="liste-pesees"></div>
+</section>
+
+<!-- PAGE SANTE -->
+<section id="p-sante" class="page">
+  <div class="carte">
+    <b>Enregistrer un soin</b>
+    <label>Animal</label>
+    <select id="s-animal"></select>
+    <label>Type de soin</label>
+    <select id="s-type">
+      <option>Vaccin</option><option>Vermifuge</option>
+      <option>Traitement</option><option>Autre</option>
+    </select>
+    <label>Produit (nom)</label>
+    <input id="s-produit" placeholder="Ex : Entérotoxémie">
+    <label>Date du soin</label>
+    <input id="s-date" type="date">
+    <label>Rappel dans (jours, facultatif)</label>
+    <input id="s-rappel" type="number" min="0" inputmode="numeric" placeholder="Ex : 180">
+    <button onclick="ajouterSante()">Enregistrer le soin</button>
+  </div>
+  <div id="liste-sante"></div>
+</section>
+
+<!-- PAGE FINANCES -->
+<section id="p-fin" class="page">
+  <div class="carte">
+    <b>Enregistrer une vente ou une dépense</b>
+    <label>Type</label>
+    <select id="f-type" onchange="majCategories()">
+      <option>Vente</option><option>Dépense</option>
+    </select>
+    <label>Catégorie</label>
+    <select id="f-cat"></select>
+    <label>Animal concerné (facultatif)</label>
+    <select id="f-animal"></select>
+    <label>Date</label>
+    <input id="f-date" type="date">
+    <label>Montant (DH)</label>
+    <input id="f-montant" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ex : 1800">
+    <label>Note (facultatif)</label>
+    <input id="f-note" placeholder="Ex : vendu au souk de Fès">
+    <button onclick="ajouterFinance()">Enregistrer</button>
+  </div>
+  <div id="liste-fin"></div>
+</section>
+
+<nav>
+  <button class="actif" onclick="aller('bord',this)">Accueil</button>
+  <button onclick="aller('animaux',this)">Animaux</button>
+  <button onclick="aller('repro',this)">Repro.</button>
+  <button onclick="aller('croiss',this)">Croiss.</button>
+  <button onclick="aller('sante',this)">Santé</button>
+  <button onclick="aller('fin',this)">Finances</button>
+</nav>
+
+<script>
+const CLE = "ferme_badr_animaux";
+const CLE2 = "ferme_badr_luttes";
+const CLE3 = "ferme_badr_pesees";
+const CLE4 = "ferme_badr_sante";
+const CLE5 = "ferme_badr_finances";
+const GESTATION = 150; // jours
+const STATUTS = ["En attente","Gestante","Vide","Agnelée"];
+const CATS_FIN = {
+  "Vente": ["Agneau","Brebis de réforme","Bélier","Agnelle","Autre vente"],
+  "Dépense": ["Aliment","Soins vétérinaires","Main-d'œuvre","Achat d'animaux","Autre dépense"]
+};
+
+let animaux = JSON.parse(localStorage.getItem(CLE) || "[]");
+let luttes = JSON.parse(localStorage.getItem(CLE2) || "[]");
+let pesees = JSON.parse(localStorage.getItem(CLE3) || "[]");
+let sante = JSON.parse(localStorage.getItem(CLE4) || "[]");
+let finances = JSON.parse(localStorage.getItem(CLE5) || "[]");
+
+function sauver(){ localStorage.setItem(CLE, JSON.stringify(animaux)); }
+function sauverLuttes(){ localStorage.setItem(CLE2, JSON.stringify(luttes)); }
+function sauverPesees(){ localStorage.setItem(CLE3, JSON.stringify(pesees)); }
+function sauverSante(){ localStorage.setItem(CLE4, JSON.stringify(sante)); }
+function sauverFinances(){ localStorage.setItem(CLE5, JSON.stringify(finances)); }
+
+function aller(nom, btn){
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById("p-"+nom).classList.add("active");
+  document.querySelectorAll("nav button").forEach(b => b.classList.remove("actif"));
+  btn.classList.add("actif");
+  if(nom === "bord") afficherBord();
+}
+
+function fmt(x){ return x.toISOString().slice(0,10); }
+
+function dh(n){ return Math.round(n).toLocaleString("fr-FR") + " DH"; }
+
+function joursEntre(d1, d2){
+  return Math.round((new Date(d2 + "T12:00:00") - new Date(d1 + "T12:00:00")) / 86400000);
+}
+
+function totauxFinances(){
+  const ventes = finances.filter(f => f.type === "Vente").reduce((s, f) => s + f.montant, 0);
+  const depenses = finances.filter(f => f.type === "Dépense").reduce((s, f) => s + f.montant, 0);
+  return { ventes: ventes, depenses: depenses, resultat: ventes - depenses };
+}
+
+/* ---------- TABLEAU DE BORD ---------- */
+function afficherBord(){
+  const aujourdhui = new Date();
+  aujourdhui.setHours(12,0,0,0);
+
+  // Effectif
+  const cats = [["Brebis","Brebis"],["Bélier","Béliers"],["Agnelle","Agnelles"],["Agneau","Agneaux"]];
+  const effectif = cats.map(c =>
+    `<div class="stat"><div class="nb">${animaux.filter(a => a.categorie === c[0]).length}</div><div class="petit">${c[1]}</div></div>`
+  ).join("");
+
+  // Agnelages à venir
+  const aVenir = luttes
+    .filter(l => l.statut === "En attente" || l.statut === "Gestante")
+    .map(l => ({ l: l, prevue: datePrevue(l.date) }))
+    .sort((a, b) => a.prevue - b.prevue)
+    .slice(0, 5);
+  const htmlAgn = aVenir.length ? aVenir.map(x => {
+    const j = Math.round((x.prevue - aujourdhui) / 86400000);
+    const classe = j < 0 ? "retard" : (j <= 14 ? "bientot" : "prevue");
+    const txt = j >= 0 ? "dans " + j + " jours" : "en retard de " + (-j) + " jours";
+    return `<div class="pesee ligne"><span><b>${x.l.brebis}</b> × ${x.l.belier}<br><span class="petit">Prévu le ${fmt(x.prevue)}</span></span><span class="${classe}">${txt}</span></div>`;
+  }).join("") : `<div class="rien">Aucun agnelage prévu.</div>`;
+
+  // Rappels de santé (en retard ou dans 7 jours)
+  const rappels = sante
+    .filter(s => s.rappel)
+    .map(s => ({ s: s, j: Math.round((new Date(s.rappel + "T12:00:00") - aujourdhui) / 86400000) }))
+    .filter(x => x.j <= 7)
+    .sort((a, b) => a.j - b.j);
+  const htmlRap = rappels.length ? rappels.map(x => {
+    const classe = x.j < 0 ? "retard" : "bientot";
+    const txt = x.j < 0 ? "en retard de " + (-x.j) + " jours" : "dans " + x.j + " jours";
+    return `<div class="pesee ligne"><span><b>${x.s.boucle}</b> — ${x.s.type}${x.s.produit ? " : " + x.s.produit : ""}<br><span class="petit">Rappel le ${x.s.rappel}</span></span><span class="${classe}">${txt}</span></div>`;
+  }).join("") : `<div class="rien">Aucun rappel urgent.</div>`;
+
+  // GMQ moyen
+  const parAnimal = {};
+  pesees.forEach(p => {
+    if(!parAnimal[p.boucle]) parAnimal[p.boucle] = [];
+    parAnimal[p.boucle].push(p);
+  });
+  const gmqs = [];
+  Object.keys(parAnimal).forEach(b => {
+    const l = parAnimal[b].sort((x, y) => x.date.localeCompare(y.date));
+    if(l.length > 1){
+      const j = joursEntre(l[0].date, l[l.length-1].date);
+      if(j > 0) gmqs.push((l[l.length-1].poids - l[0].poids) / j * 1000);
+    }
+  });
+  const gmqMoyen = gmqs.length ? Math.round(gmqs.reduce((a, b) => a + b, 0) / gmqs.length) + " g/j" : "—";
+
+  // Agneaux nés et prolificité
+  const agnelees = luttes.filter(l => l.statut === "Agnelée" && parseInt(l.nbAgn, 10) >= 0 && l.nbAgn !== "");
+  const totalNes = agnelees.reduce((s, l) => s + parseInt(l.nbAgn, 10), 0);
+  const prolif = agnelees.length ? (totalNes / agnelees.length).toFixed(2) : "—";
+
+  // Finances
+  const t = totauxFinances();
+  const couleurRes = t.resultat >= 0 ? "#2e7d32" : "#c62828";
+
+  document.getElementById("contenu-bord").innerHTML = `
+    <h3>Effectif</h3>
+    <div class="grille">${effectif}</div>
+    <div class="grille">
+      <div class="stat"><div class="nb">${gmqMoyen}</div><div class="petit">GMQ moyen</div></div>
+      <div class="stat"><div class="nb">${prolif}</div><div class="petit">Prolificité (${totalNes} agneaux nés)</div></div>
+    </div>
+    <h3>Finances</h3>
+    <div class="grille3">
+      <div class="stat"><div class="nb pt">${dh(t.ventes)}</div><div class="petit">Ventes</div></div>
+      <div class="stat"><div class="nb pt">${dh(t.depenses)}</div><div class="petit">Dépenses</div></div>
+      <div class="stat"><div class="nb pt" style="color:${couleurRes}">${dh(t.resultat)}</div><div class="petit">Résultat</div></div>
+    </div>
+    <h3>Prochains agnelages</h3>
+    <div class="carte">${htmlAgn}</div>
+    <h3>Rappels de santé urgents</h3>
+    <div class="carte">${htmlRap}</div>`;
+}
+
+/* ---------- ANIMAUX ---------- */
+function ajouterAnimal(){
+  const boucle = document.getElementById("boucle").value.trim();
+  if(!boucle){ alert("Saisis le n° de boucle"); return; }
+  if(animaux.some(a => a.boucle === boucle)){ alert("Cette boucle existe déjà"); return; }
+  animaux.push({
+    id: Date.now(),
+    boucle: boucle,
+    categorie: document.getElementById("categorie").value,
+    race: document.getElementById("race").value,
+    naissance: document.getElementById("naissance").value,
+    mere: document.getElementById("mere").value.trim()
+  });
+  sauver();
+  document.getElementById("boucle").value = "";
+  document.getElementById("mere").value = "";
+  afficher();
+}
+
+function supprimer(id){
+  if(!confirm("Supprimer cet animal ?")) return;
+  animaux = animaux.filter(a => a.id !== id);
+  sauver();
+  afficher();
+}
+
+function afficher(){
+  const cats = ["Brebis","Bélier","Agnelle","Agneau"];
+  document.getElementById("effectif").textContent =
+    "Effectif : " + animaux.length + " — " +
+    cats.map(c => c + " " + animaux.filter(a => a.categorie === c).length).join(" · ");
+  document.getElementById("liste").innerHTML = animaux.slice().reverse().map(a =>
+    `<div class="carte ligne">
+       <div><b>${a.boucle}</b> — ${a.categorie}<br>
+       <span class="petit">${a.race}${a.naissance ? " · né(e) le " + a.naissance : ""}${a.mere ? " · mère " + a.mere : ""}</span></div>
+       <button class="sup" onclick="supprimer(${a.id})">Suppr.</button>
+     </div>`).join("");
+  remplirListes();
+}
+
+/* ---------- LISTES DEROULANTES ---------- */
+function remplirListes(){
+  const opts = cat => {
+    const l = animaux.filter(a => a.categorie === cat);
+    return l.length ? l.map(a => `<option>${a.boucle}</option>`).join("") : "<option value=''>(aucun animal)</option>";
+  };
+  const tous = animaux.length
+    ? animaux.map(a => `<option value="${a.boucle}">${a.boucle} — ${a.categorie}</option>`).join("")
+    : "<option value=''>(aucun animal)</option>";
+  const sb = document.getElementById("l-brebis");
+  const sm = document.getElementById("l-belier");
+  const sa = document.getElementById("c-animal");
+  const ss = document.getElementById("s-animal");
+  const sf = document.getElementById("f-animal");
+  const vb = sb.value, vm = sm.value, va = sa.value, vs = ss.value, vf = sf.value;
+  sb.innerHTML = opts("Brebis");
+  sm.innerHTML = opts("Bélier");
+  sa.innerHTML = tous;
+  ss.innerHTML = tous;
+  sf.innerHTML = "<option value=''>(aucun)</option>" + animaux.map(a => `<option value="${a.boucle}">${a.boucle} — ${a.categorie}</option>`).join("");
+  if(vb) sb.value = vb;
+  if(vm) sm.value = vm;
+  if(va) sa.value = va;
+  if(vs) ss.value = vs;
+  if(vf) sf.value = vf;
+  [sb, sm, sa, ss, sf].forEach(s => { if(!s.value) s.selectedIndex = 0; });
+}
+
+/* ---------- REPRODUCTION ---------- */
+function ajouterLutte(){
+  const brebis = document.getElementById("l-brebis").value;
+  const belier = document.getElementById("l-belier").value;
+  const date = document.getElementById("l-date").value;
+  if(!brebis || !belier){ alert("Ajoute d'abord une brebis et un bélier dans l'onglet Animaux"); return; }
+  if(!date){ alert("Choisis la date de lutte"); return; }
+  luttes.push({ id: Date.now(), brebis: brebis, belier: belier, date: date, statut: "En attente", dateAgn: "", nbAgn: "" });
+  sauverLuttes();
+  document.getElementById("l-date").value = "";
+  afficherLuttes();
+}
+
+function majLutte(id, champ, valeur){
+  const l = luttes.find(x => x.id === id);
+  if(!l) return;
+  l[champ] = valeur;
+  sauverLuttes();
+  afficherLuttes();
+}
+
+function supprimerLutte(id){
+  if(!confirm("Supprimer cette lutte ?")) return;
+  luttes = luttes.filter(l => l.id !== id);
+  sauverLuttes();
+  afficherLuttes();
+}
+
+function datePrevue(d){
+  const x = new Date(d + "T12:00:00");
+  x.setDate(x.getDate() + GESTATION);
+  return x;
+}
+
+function afficherLuttes(){
+  const aujourdhui = new Date();
+  aujourdhui.setHours(12,0,0,0);
+  document.getElementById("liste-luttes").innerHTML = luttes.slice().reverse().map(l => {
+    const prevue = datePrevue(l.date);
+    const j = Math.round((prevue - aujourdhui) / 86400000);
+    let txtJours = "";
+    if(l.statut === "En attente" || l.statut === "Gestante"){
+      txtJours = j >= 0 ? "(dans " + j + " jours)" : "(en retard de " + (-j) + " jours)";
+    }
+    const options = STATUTS.map(s => `<option${s === l.statut ? " selected" : ""}>${s}</option>`).join("");
+    const agn = l.statut === "Agnelée"
+      ? `<label>Date d'agnelage</label>
+         <input type="date" value="${l.dateAgn || ""}" onchange="majLutte(${l.id},'dateAgn',this.value)">
+         <label>Nombre d'agneaux nés</label>
+         <input type="number" min="0" value="${l.nbAgn || ""}" onchange="majLutte(${l.id},'nbAgn',this.value)">`
+      : "";
+    return `<div class="carte">
+      <div class="ligne">
+        <div><b>${l.brebis}</b> × ${l.belier}<br><span class="petit">Lutte le ${l.date}</span></div>
+        <button class="sup" onclick="supprimerLutte(${l.id})">Suppr.</button>
+      </div>
+      <div class="prevue">Mise bas prévue le ${fmt(prevue)} ${txtJours}</div>
+      <label>Statut</label>
+      <select onchange="majLutte(${l.id},'statut',this.value)">${options}</select>
+      ${agn}
+    </div>`;
+  }).join("");
+}
+
+/* ---------- CROISSANCE ---------- */
+function ajouterPesee(){
+  const boucle = document.getElementById("c-animal").value;
+  const date = document.getElementById("c-date").value;
+  const poids = parseFloat(document.getElementById("c-poids").value);
+  if(!boucle){ alert("Ajoute d'abord un animal dans l'onglet Animaux"); return; }
+  if(!date){ alert("Choisis la date de pesée"); return; }
+  if(!(poids > 0)){ alert("Saisis un poids en kg"); return; }
+  pesees.push({ id: Date.now(), boucle: boucle, date: date, poids: poids });
+  sauverPesees();
+  document.getElementById("c-poids").value = "";
+  afficherPesees();
+}
+
+function supprimerPesee(id){
+  if(!confirm("Supprimer cette pesée ?")) return;
+  pesees = pesees.filter(p => p.id !== id);
+  sauverPesees();
+  afficherPesees();
+}
+
+function afficherPesees(){
+  const parAnimal = {};
+  pesees.forEach(p => {
+    if(!parAnimal[p.boucle]) parAnimal[p.boucle] = [];
+    parAnimal[p.boucle].push(p);
+  });
+  document.getElementById("liste-pesees").innerHTML = Object.keys(parAnimal).map(b => {
+    const l = parAnimal[b].sort((x, y) => x.date.localeCompare(y.date));
+    const an = animaux.find(a => a.boucle === b);
+    const lignes = l.map((p, i) => {
+      let gmq = "";
+      if(i > 0){
+        const j = joursEntre(l[i-1].date, p.date);
+        if(j > 0) gmq = " · GMQ " + Math.round((p.poids - l[i-1].poids) / j * 1000) + " g/j";
+      }
+      return `<div class="pesee ligne">
+        <span>${p.date} : <b>${p.poids} kg</b>${gmq}</span>
+        <button class="sup" onclick="supprimerPesee(${p.id})">X</button>
+      </div>`;
+    }).join("");
+    let global = "";
+    if(l.length > 1){
+      const j = joursEntre(l[0].date, l[l.length-1].date);
+      if(j > 0){
+        global = "GMQ global : " + Math.round((l[l.length-1].poids - l[0].poids) / j * 1000) + " g/j sur " + j + " jours";
+      }
+    }
+    return `<div class="carte">
+      <b>${b}</b>${an ? " — " + an.categorie : ""}<br>
+      <span class="prevue">${global}</span>
+      ${lignes}
+    </div>`;
+  }).join("");
+}
+
+/* ---------- SANTE ---------- */
+function ajouterSante(){
+  const boucle = document.getElementById("s-animal").value;
+  const type = document.getElementById("s-type").value;
+  const produit = document.getElementById("s-produit").value.trim();
+  const date = document.getElementById("s-date").value;
+  const jours = parseInt(document.getElementById("s-rappel").value, 10);
+  if(!boucle){ alert("Ajoute d'abord un animal dans l'onglet Animaux"); return; }
+  if(!date){ alert("Choisis la date du soin"); return; }
+  let rappel = "";
+  if(jours > 0){
+    const x = new Date(date + "T12:00:00");
+    x.setDate(x.getDate() + jours);
+    rappel = fmt(x);
+  }
+  sante.push({ id: Date.now(), boucle: boucle, type: type, produit: produit, date: date, rappel: rappel });
+  sauverSante();
+  document.getElementById("s-produit").value = "";
+  document.getElementById("s-rappel").value = "";
+  afficherSante();
+}
+
+function rappelFait(id){
+  const s = sante.find(x => x.id === id);
+  if(!s) return;
+  s.rappel = "";
+  sauverSante();
+  afficherSante();
+}
+
+function supprimerSante(id){
+  if(!confirm("Supprimer ce soin ?")) return;
+  sante = sante.filter(s => s.id !== id);
+  sauverSante();
+  afficherSante();
+}
+
+function carteSante(s, aujourdhui){
+  let txtRappel = "";
+  let boutonFait = "";
+  if(s.rappel){
+    const j = Math.round((new Date(s.rappel + "T12:00:00") - aujourdhui) / 86400000);
+    let classe = "prevue";
+    let texte = "Rappel le " + s.rappel + " (dans " + j + " jours)";
+    if(j < 0){ classe = "retard"; texte = "Rappel le " + s.rappel + " : en retard de " + (-j) + " jours"; }
+    else if(j <= 7){ classe = "bientot"; texte = "Rappel le " + s.rappel + " (dans " + j + " jours)"; }
+    txtRappel = `<div class="${classe}">${texte}</div>`;
+    boutonFait = `<button class="ok" onclick="rappelFait(${s.id})">Rappel fait</button>`;
+  }
+  return `<div class="carte">
+    <div class="ligne">
+      <div><b>${s.boucle}</b> — ${s.type}${s.produit ? " : " + s.produit : ""}<br>
+      <span class="petit">Le ${s.date}</span></div>
+      <div>${boutonFait}<button class="sup" onclick="supprimerSante(${s.id})">Suppr.</button></div>
+    </div>
+    ${txtRappel}
+  </div>`;
+}
+
+function afficherSante(){
+  const aujourdhui = new Date();
+  aujourdhui.setHours(12,0,0,0);
+  const avecRappel = sante.filter(s => s.rappel).sort((a, b) => a.rappel.localeCompare(b.rappel));
+  const historique = sante.slice().sort((a, b) => b.date.localeCompare(a.date));
+  let html = "";
+  if(avecRappel.length){
+    html += "<h3>Rappels à venir</h3>" + avecRappel.map(s => carteSante(s, aujourdhui)).join("");
+  }
+  if(historique.length){
+    html += "<h3>Historique des soins</h3>" + historique.map(s => carteSante(s, aujourdhui)).join("");
+  }
+  document.getElementById("liste-sante").innerHTML = html;
+}
+
+/* ---------- FINANCES ---------- */
+function majCategories(){
+  const type = document.getElementById("f-type").value;
+  document.getElementById("f-cat").innerHTML = CATS_FIN[type].map(c => `<option>${c}</option>`).join("");
+}
+
+function ajouterFinance(){
+  const type = document.getElementById("f-type").value;
+  const categorie = document.getElementById("f-cat").value;
+  const boucle = document.getElementById("f-animal").value;
+  const date = document.getElementById("f-date").value;
+  const montant = parseFloat(document.getElementById("f-montant").value);
+  const note = document.getElementById("f-note").value.trim();
+  if(!date){ alert("Choisis la date"); return; }
+  if(!(montant > 0)){ alert("Saisis un montant en DH"); return; }
+  finances.push({ id: Date.now(), type: type, categorie: categorie, boucle: boucle, date: date, montant: montant, note: note });
+  sauverFinances();
+  document.getElementById("f-montant").value = "";
+  document.getElementById("f-note").value = "";
+  afficherFinances();
+}
+
+function supprimerFinance(id){
+  if(!confirm("Supprimer cette opération ?")) return;
+  finances = finances.filter(f => f.id !== id);
+  sauverFinances();
+  afficherFinances();
+}
+
+function afficherFinances(){
+  const t = totauxFinances();
+  const classeRes = t.resultat >= 0 ? "prevue" : "retard";
+  const resume = `<div class="carte">
+    <div class="ligne"><span>Ventes</span><b class="prevue">${dh(t.ventes)}</b></div>
+    <div class="ligne pesee"><span>Dépenses</span><b class="retard">${dh(t.depenses)}</b></div>
+    <div class="ligne pesee"><span><b>Résultat</b></span><b class="${classeRes}">${dh(t.resultat)}</b></div>
+  </div>`;
+  const liste = finances.slice().sort((a, b) => b.date.localeCompare(a.date)).map(f => {
+    const estVente = f.type === "Vente";
+    return `<div class="carte ligne">
+      <div><b>${f.categorie}</b>${f.boucle ? " — " + f.boucle : ""}<br>
+      <span class="petit">${f.date}${f.note ? " · " + f.note : ""}</span></div>
+      <div style="text-align:right">
+        <span class="${estVente ? "prevue" : "retard"}">${estVente ? "+" : "−"} ${dh(f.montant)}</span><br>
+        <button class="sup" style="margin-top:6px" onclick="supprimerFinance(${f.id})">Suppr.</button>
+      </div>
+    </div>`;
+  }).join("");
+  document.getElementById("liste-fin").innerHTML = resume + liste;
+}
+
+majCategories();
+afficher();
+afficherLuttes();
+afficherPesees();
+afficherSante();
+afficherFinances();
+afficherBord();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js"); });
+}
+</script>
+</body>
+</html>
