@@ -4,10 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ferme Badr</title>
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#2e7d32">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
 <style>
   :root { --vert:#2e7d32; --fond:#f4f6f1; --texte:#1b1b1b; }
   * { box-sizing:border-box; }
@@ -25,6 +21,11 @@
   nav button { flex:1; background:none; color:#555; border-radius:0; margin:0; padding:14px 0; font-size:11px; white-space:nowrap; overflow:hidden; }
   nav button.actif { color:var(--vert); font-weight:bold; border-top:3px solid var(--vert); }
   .ligne { display:flex; justify-content:space-between; align-items:center; }
+  .phbar{display:flex;gap:8px;margin-top:6px}.phbar button{flex:1}
+  .thumb{width:54px;height:54px;border-radius:10px;object-fit:cover;border:1px solid #ccc;flex:none;margin-right:10px}
+  .thumb.vide{display:flex;align-items:center;justify-content:center;font-size:22px;background:#f1f1f1;cursor:pointer}
+  #ph-prev img{width:90px;height:90px;object-fit:cover;border-radius:10px;display:block;margin:6px 0}
+  .ligne{gap:4px}
   .petit { font-size:13px; color:#666; }
   .prevue { color:var(--vert); font-weight:bold; font-size:14px; }
   .retard { color:#c62828; font-weight:bold; font-size:14px; }
@@ -53,6 +54,13 @@
     <b>Ajouter un animal</b>
     <label>N° de boucle</label>
     <input id="boucle" placeholder="Ex : 0012">
+    <div class="phbar">
+      <button type="button" onclick="document.getElementById('ph-cam').click()">📷 Prendre une photo</button>
+      <button type="button" onclick="document.getElementById('ph-gal').click()">🖼 Importer</button>
+    </div>
+    <div id="ph-prev" class="petit"></div>
+    <input id="ph-cam" type="file" accept="image/*" capture="environment" hidden onchange="photoForm(this)">
+    <input id="ph-gal" type="file" accept="image/*" hidden onchange="photoForm(this)">
     <label>Catégorie</label>
     <select id="categorie">
       <option>Brebis</option><option>Bélier</option>
@@ -285,6 +293,39 @@ function afficherBord(){
 }
 
 /* ---------- ANIMAUX ---------- */
+const CLEP = "ferme_badr_photos";
+let photos = JSON.parse(localStorage.getItem(CLEP) || "{}");
+let photoEnCours = null, photoCible = null;
+function reduire(file, cb){
+  const r = new FileReader();
+  r.onload = () => { const im = new Image(); im.onload = () => {
+    const m = 360, k = Math.min(1, m / Math.max(im.width, im.height)), c = document.createElement("canvas");
+    c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); cb(c.toDataURL("image/jpeg", 0.7)); };
+    im.src = r.result; };
+  r.readAsDataURL(file);
+}
+function photoForm(inp){
+  const f = inp.files[0]; inp.value = ""; if(!f) return;
+  reduire(f, d => { photoEnCours = d;
+    document.getElementById("ph-prev").innerHTML = '<img src="' + d + '"><button type="button" onclick="retirerPhoto()">Retirer la photo</button>'; });
+}
+function retirerPhoto(){ photoEnCours = null; document.getElementById("ph-prev").innerHTML = ""; }
+function garderPhoto(boucle, d){
+  const av = photos[boucle]; photos[boucle] = d;
+  try{ localStorage.setItem(CLEP, JSON.stringify(photos)); return true; }
+  catch(e){ if(av) photos[boucle] = av; else delete photos[boucle]; alert("Mémoire pleine : la photo n'a pas été enregistrée. Faites une sauvegarde puis supprimez d'anciennes photos."); return false; }
+}
+function photoAnimal(boucle){
+  photoCible = boucle;
+  let i = document.getElementById("ph-liste");
+  if(!i){ i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.id = "ph-liste"; i.hidden = true;
+    i.onchange = () => { const f = i.files[0]; i.value = ""; if(f) reduire(f, d => { garderPhoto(photoCible, d); afficher(); }); };
+    document.body.appendChild(i); }
+  i.click();
+}
+function agrandir(boucle){ const w = window.open(); if(w) w.document.write('<body style="margin:0;background:#000"><img src="' + photos[boucle] + '" style="width:100%">'); }
+
 function ajouterAnimal(){
   const boucle = document.getElementById("boucle").value.trim();
   if(!boucle){ alert("Saisis le n° de boucle"); return; }
@@ -298,6 +339,7 @@ function ajouterAnimal(){
     mere: document.getElementById("mere").value.trim()
   });
   sauver();
+  if(photoEnCours){ garderPhoto(boucle, photoEnCours); retirerPhoto(); }
   document.getElementById("boucle").value = "";
   document.getElementById("mere").value = "";
   afficher();
@@ -305,6 +347,8 @@ function ajouterAnimal(){
 
 function supprimer(id){
   if(!confirm("Supprimer cet animal ?")) return;
+  const sup = animaux.find(a => a.id === id);
+  if(sup && photos[sup.boucle]){ delete photos[sup.boucle]; localStorage.setItem(CLEP, JSON.stringify(photos)); }
   animaux = animaux.filter(a => a.id !== id);
   sauver();
   afficher();
@@ -317,9 +361,10 @@ function afficher(){
     cats.map(c => c + " " + animaux.filter(a => a.categorie === c).length).join(" · ");
   document.getElementById("liste").innerHTML = animaux.slice().reverse().map(a =>
     `<div class="carte ligne">
-       <div><b>${a.boucle}</b> — ${a.categorie}<br>
+       ${photos[a.boucle] ? `<img class="thumb" src="${photos[a.boucle]}" onclick="agrandir('${a.boucle}')">` : `<div class="thumb vide" onclick="photoAnimal('${a.boucle}')">📷</div>`}
+       <div style="flex:1"><b>${a.boucle}</b> — ${a.categorie}<br>
        <span class="petit">${a.race}${a.naissance ? " · né(e) le " + a.naissance : ""}${a.mere ? " · mère " + a.mere : ""}</span></div>
-       <button class="sup" onclick="supprimer(${a.id})">Suppr.</button>
+       <span>${photos[a.boucle] ? `<button onclick="photoAnimal('${a.boucle}')">📷</button> ` : ""}<button class="sup" onclick="supprimer(${a.id})">Suppr.</button></span>
      </div>`).join("");
   remplirListes();
 }
@@ -480,7 +525,6 @@ function ajouterSante(){
   const date = document.getElementById("s-date").value;
   const jours = parseInt(document.getElementById("s-rappel").value, 10);
   if(!boucle){ alert("Ajoute d'abord un animal dans l'onglet Animaux"); return; }
-  if(!date){ alert("Choisis la date du soin"); return; }
   let rappel = "";
   if(jours > 0){
     const x = new Date(date + "T12:00:00");
@@ -596,7 +640,6 @@ function afficherFinances(){
   }).join("");
   document.getElementById("liste-fin").innerHTML = resume + liste;
 }
-
 majCategories();
 afficher();
 afficherLuttes();
@@ -604,11 +647,6 @@ afficherPesees();
 afficherSante();
 afficherFinances();
 afficherBord();
-</script>
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js"); });
-}
 </script>
 </body>
 </html>
